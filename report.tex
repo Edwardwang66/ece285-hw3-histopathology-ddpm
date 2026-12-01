@@ -1,0 +1,60 @@
+\documentclass{article}
+\usepackage[preprint,nonatbib]{neurips_2025}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,graphicx,booktabs,url}
+\usepackage[hidelinks]{hyperref}
+\makeatletter
+\renewcommand{\@noticestring}{Code and trained model: \href{https://github.com/Edwardwang66/ece285-hw3-histopathology-ddpm}{\nolinkurl{github.com/Edwardwang66/ece285-hw3-histopathology-ddpm}}}
+\makeatother
+\title{Generating Histopathology Images by Denoising Diffusion}
+\author{Edward Wang\\University of California San Diego}
+\input{results.tex}
+\begin{document}
+\maketitle
+\begin{abstract}
+An unconditional diffusion model learns to generate small RGB images from the Histopathology collection. After \Epochs{} epochs, the model achieves FID \FID{} and Inception Score \IS{} on \Count{} generated images.
+\end{abstract}
+\section{Data and model}
+The source is the Histopathology folder of the Scientific Image Classification Dataset [1].
+The 5,179 source images are $256\times256$ RGB patches. I resize them to $64\times64$ with Lanczos resampling and check the resulting pixels for duplicates (\Duplicates{} found). I shuffle the images with seed 28503. The image-level split gives \TrainN{} training images and \TestN{} held-out images. I scale training pixels to $[-1,1]$ and randomly flip each image horizontally with probability 0.5.
+ 
+The model follows the DDPM noise-prediction objective [2]. Given a clean image $x_0$, I sample a step $t$ uniformly and draw $\epsilon\sim\mathcal N(0,I)$. A cosine schedule sets the cumulative signal fraction $\bar\alpha_t$ over \Steps{} steps. The input and loss are
+\[
+ x_t=\sqrt{\bar\alpha_t}\,x_0+\sqrt{1-\bar\alpha_t}\,\epsilon,
+ \qquad \mathcal L = \frac{1}{3HW}\,\mathbb E\|\epsilon-\epsilon_\theta(x_t,t)\|_2^2 ,
+\]
+where the implementation averages squared error over pixels and channels. The U-Net operates at three resolutions with channel widths \Widths{}. Residual blocks receive a sinusoidal time embedding through a learned projection. Skip connections bring high-resolution features back into the decoder.
+
+\section{Training}
+I use AdamW with zero weight decay, learning rate $2\times10^{-4}$, batch size \Batch{}, and gradient norm clipping at 1. Sampling uses an exponential moving average of model parameters with decay 0.995. The epoch-average loss changes from \LossStart{} to \LossEnd{}.
+\begin{center}
+\includegraphics[width=.78\linewidth,height=1.45in]{loss.pdf}\\[-1pt]
+{\small Figure 1. Mean noise-prediction error per epoch, weighted by batch size.}
+\end{center}
+
+\newpage
+\section{Generated images and evaluation}
+Starting from independent Gaussian noise, I apply all \Steps{} reverse steps using the final moving-average weights. At each step the estimated clean image is clipped to $[-1,1]$ before forming the posterior mean. The final reverse step returns the mean directly.
+\begin{center}
+\begin{minipage}{.43\linewidth}\centering
+\textbf{Held-out images}\\[2pt]\includegraphics[width=\linewidth]{heldout.png}
+\end{minipage}\hspace{.025\linewidth}
+\begin{minipage}{.43\linewidth}\centering
+\textbf{Generated images}\\[2pt]\includegraphics[width=\linewidth]{generated.png}
+\end{minipage}\\[2pt]
+{\small Figure 2. First \Shown{} images from each evaluation set. Generation seed \EvalSeed{}.}
+\end{center}
+\begin{center}
+\begin{tabular}{lrrr}\toprule
+ & Images per set & FID $\downarrow$ & Inception Score $\uparrow$ \\ \midrule
+Final model & \Count{} & \FID{} & \IS{} \\ \bottomrule
+\end{tabular}
+\end{center}
+Following the Ignite evaluation workflow [3], I use ImageNet-pretrained torchvision Inception-v3. Real and generated images use the same resize, center crop, and normalization. FID compares the means and covariances of the 2,048 pooled features. Inception Score uses the 1,000-class predicted distributions for the generated images. The held-out images do not enter training.
+
+The generated patches reproduce some pink and purple coloring, but their dark spots often merge into a grainy texture. In Figure 2, the held-out patches show distinct oval cell outlines, long fibers, and occasional pale spaces. These structures are harder to identify in the generated patches. FID and IS summarize ImageNet features, so they do not measure the accuracy of individual cell shapes. The split is by image, and patient identities are unknown.
+\paragraph{References}
+{[1]} R. Prajapati. Scientific Image Classification Dataset. Kaggle, \url{https://www.kaggle.com/datasets/rushilprajapati/data-final}.\\
+{[2]} J. Ho, A. Jain, and P. Abbeel. Denoising Diffusion Probabilistic Models. NeurIPS, 2020.\\
+{[3]} PyTorch-Ignite. GAN evaluation with FID and Inception Score. \url{https://pytorch-ignite.ai/blog/gan-evaluation-with-fid-and-is/}.
+\end{document}

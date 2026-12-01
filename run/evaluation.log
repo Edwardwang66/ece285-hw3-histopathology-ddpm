@@ -1,0 +1,5 @@
+Evaluated 256/1036 image pairs
+Evaluated 512/1036 image pairs
+Evaluated 768/1036 image pairs
+Evaluated 1024/1036 image pairs
+{'fid': 342.6059909697873, 'inception_score': 1.1644003736821944, 'count': 1036, 'epochs': 16, 'seed': 128503, 'real_mean_rgb': [0.7383401882636962, 0.5697806284809664, 0.7007368798853117], 'fake_mean_rgb': [0.6140049929266731, 0.48445376647370203, 0.5341810861667151]}
